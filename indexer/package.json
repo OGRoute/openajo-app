@@ -10,16 +10,16 @@
     "prisma:migrate": "prisma migrate deploy"
   },
   "dependencies": {
-    "@fastify/cors": "^11.3.1",
+    "@fastify/cors": "^11.4.3",
     "@openajo/sdk": "*",
     "@prisma/client": "^5.18.0",
-    "@stellar/stellar-sdk": "^17.3.0",
-    "fastify": "^5.12.7",
-    "tsx": "^4.23.15"
+    "@stellar/stellar-sdk": "^17.5.0",
+    "fastify": "^5.12.10",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "prisma": "^5.18.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
