@@ -1,0 +1,53 @@
+# Runs a whole savings circle against live Stellar testnet and fails if it does
+# not complete. This is the check that proves the product actually works: the
+# unit suite can pass against contracts that are gone.
+#
+# Not on every push — each run creates real testnet accounts and ~15
+# transactions. Daily, plus on demand.
+name: E2E on testnet
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      size:
+        description: "Members in the circle"
+        required: false
+        default: "3"
+
+concurrency:
+  group: e2e-testnet
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  circle:
+    name: Create, join, rotate, complete
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Run a full circle on testnet
+        run: npm run demo
+        env:
+          DEMO_SIZE: ${{ github.event.inputs.size || '3' }}
+
+      - name: Upload the on-chain receipt
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: demo-receipt
+          path: demo-receipt.json
+          if-no-files-found: warn

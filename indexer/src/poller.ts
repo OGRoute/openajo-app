@@ -101,13 +101,51 @@ export async function drainEvents(
  * state — events tell us WHAT changed, simulation reads give current truth,
  * so the fold can never drift from the contract.
  */
+/**
+ * Soroban RPC keeps roughly 7 days of events — about 120,960 ledgers at the
+ * ~5s close time. Stay inside that with a margin, because asking for a ledger
+ * that has aged out is a hard RPC error, not an empty page.
+ */
+const RETENTION_LEDGERS = 100_000;
+
+/**
+ * The first ledger to read, reconciled against what RPC can still serve.
+ *
+ * A hard-coded START_LEDGER is only correct until it ages out of retention,
+ * at which point the indexer refuses to start — the failure mode a fresh
+ * clone hits most often, since the committed default is as old as the
+ * deployment. Treat the configured value as "no earlier than this" and clamp
+ * it into the window RPC actually has.
+ */
+export async function resolveStartLedger(
+  server: Pick<rpc.Server, "getLatestLedger">,
+  config: IndexerConfig,
+): Promise<number> {
+  const { sequence } = await server.getLatestLedger();
+  const floor = Math.max(sequence - RETENTION_LEDGERS, 1);
+  const configured = config.startLedger > 0 ? config.startLedger : floor;
+
+  if (configured < floor) {
+    log("warn", "START_LEDGER is outside RPC event retention; starting at the oldest ledger RPC still serves", {
+      configured,
+      usingLedger: floor,
+      latestLedger: sequence,
+    });
+    return floor;
+  }
+  // A value ahead of the chain would silently index nothing.
+  return Math.min(configured, sequence);
+}
+
 export async function runPoller(config: IndexerConfig, prisma: PrismaClient) {
   const server = new rpc.Server(config.rpcUrl);
+  const resolvedStart = await resolveStartLedger(server, config);
+  log("info", "poller starting", { startLedger: resolvedStart });
 
   for (;;) {
     try {
       const cursorRow = await prisma.cursor.findUnique({ where: { id: 1 } });
-      const lastLedger = cursorRow?.lastLedger ?? config.startLedger - 1;
+      const lastLedger = cursorRow?.lastLedger ?? resolvedStart - 1;
       const startLedger = Math.max(lastLedger + 1, 1);
 
       const result = await drainEvents(server, config, prisma, startLedger);
