@@ -4,83 +4,175 @@
 [![E2E on testnet](https://github.com/OGRoute/openajo-app/actions/workflows/e2e.yml/badge.svg)](https://github.com/OGRoute/openajo-app/actions/workflows/e2e.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Rotating savings circles (*ajo* / *esusu* / *adashe*) on Stellar, with a
-Soroban contract in the place where the group used to need a trusted
-collector.**
+**Rotating savings circles (*ajo* / *esusu* / *adashe*) on Stellar. A Soroban
+smart contract holds the money and enforces the rules, so the group no longer
+needs a collector it has to trust.**
 
-**Live app: <https://openajo-app.vercel.app>** — testnet. Browsing reads the
-contract directly; creating or joining a circle needs the
-[Freighter](https://www.freighter.app/) wallet set to Testnet.
-**Docs: <https://ogroute.gitbook.io/ogroute-docs>** (protocol, contracts, user
-guides) and <https://ogroute.gitbook.io/openajo> (this repo's SDK, indexer and
-API).
+| | |
+|---|---|
+| **Live app** (Stellar testnet) | <https://openajo-app.vercel.app> |
+| **Run it yourself** | `npm install && npm run demo` (see [Quick start](#quick-start)) |
+| **Contracts on testnet** | `circle` [`CA6NVGUC…F7FU`](https://stellar.expert/explorer/testnet/contract/CA6NVGUC5LOZPOR3B266YXCA2TKXF4SH3362S4HRS5RQU53IDIM5F7FU) · `reputation` [`CD465NGK…JWFD6`](https://stellar.expert/explorer/testnet/contract/CD465NGKMGF2E6RGGL5DDMG3RZZFDINUR755FH3XRUZLMSQHTEBJWFD6) |
+| **Docs** | Protocol and user guides: <https://ogroute.gitbook.io/ogroute-docs> · SDK, indexer and API: <https://ogroute.gitbook.io/openajo> |
+| **Contract source** | [OGRoute/openajo-contract](https://github.com/OGRoute/openajo-contract) |
 
-A circle is the oldest savings product there is: ten people each put in a fixed
-amount every month, and each month one of them takes the whole pot. Everyone
-ends up with the same money they paid in, but one person at a time gets it
-early enough to matter — school fees, restocking a shop, a hospital bill.
-Hundreds of millions of people save this way, and most of them have no access
-to a bank product that does the same job.
-
-It has one structural flaw: **somebody has to hold the money.** That person can
-vanish with the pot, and members who have already paid in have no recourse —
-no ledger, no contract, nothing to take to a court that would be worth the
-filing fee. The risk is worst for the members paid last, which is exactly the
-position the poorest members are usually given.
-
-OpenAjo removes the collector. The pot lives in a Soroban contract that holds
-the escrow, enforces the payout order, slashes the security deposit of anyone
-who misses a contribution, and writes the outcome to an on-chain reputation
-record. **No one — including us — can move a member's money or reorder a
-payout.**
+**Contents:** [For judges](#for-judges-evaluating-in-15-minutes) ·
+[What OpenAjo is](#what-openajo-is) · [How a circle works](#how-a-circle-works) ·
+[Status](#status--what-is-real-and-what-is-not) ·
+[On-chain evidence](#on-chain-evidence) · [Quick start](#quick-start) ·
+[Using the web app](#using-the-web-app-step-by-step) ·
+[Architecture](#architecture) · [Contributing](#contributing)
 
 ---
 
-## Who this is for
+## For judges: evaluating in 15 minutes
 
-- **Existing savings groups** (co-workers, traders in a market, a WhatsApp
-  group) who already run a circle on trust and have been burned, or expect to
-  be.
-- **People with no bank-issued credit record.** Finishing circles builds a
-  portable, verifiable repayment history — the reputation contract is public
-  and reads the same for every lender.
-- **Diaspora senders**, who can pay into a circle at home without routing money
-  through a relative who becomes the de facto collector.
+Each step can be checked on its own, and none of them asks you to take our word
+for anything.
 
-Stellar is the right chain for this specifically because the money leg already
-works: USDC settles on Stellar for a fraction of a cent, and the anchor network
-reaches cash-out in the places where circles are actually run. A circle whose
-settlement cost more than the interest it saves is pointless; here a whole
-cycle settles for a rounding error.
+**1. Run a whole circle from a clean clone (about 3 minutes).** Needs Node 22+
+and an internet connection, but no keys, no database and no wallet.
+
+```bash
+git clone https://github.com/OGRoute/openajo-app.git
+cd openajo-app
+npm install
+npm run demo
+```
+
+You should see three new accounts funded by Friendbot. Then a circle is
+created, the other two accounts join, and three cycles of contributions and
+settlement follow. It then prints each member's reputation and a box reading
+`Circle completed. 15 on-chain transactions.`, followed by a stellar.expert link
+for every transaction: open any of them to confirm it on the public explorer. The script exits non-zero if the circle does
+not reach `Completed`.
+
+**2. Check the recorded run on-chain (about 2 minutes).** The table under
+[On-chain evidence](#on-chain-evidence) lists all 15 transactions of a run made
+on 2026-12-28. Open the final `settle_cycle` link: it pays the last member and
+moves the circle to `Completed`. The same demo also runs daily in CI against
+testnet (the E2E badge above).
+
+**3. Use the live app (about 2 minutes, no wallet needed).** Open
+<https://openajo-app.vercel.app/circles>. The completed circles from the demo
+runs are listed with status `Completed`. Click one to see its members in payout
+order. Click a member to see their reputation (`circles completed`), read live
+from the reputation contract.
+
+**4. Run a circle yourself in the browser (about 10 minutes, optional).** Follow
+[Using the web app](#using-the-web-app-step-by-step). With two Freighter
+accounts you can create a two-person circle, join it, pay in, and settle a
+payout without waiting for a deadline.
+
+**5. Check the code (about 2 minutes).**
+
+```bash
+npm test          # 41 unit tests (SDK 28, indexer 13)
+npm run typecheck # every workspace
+npm run build     # includes the production web build
+```
+
+Before scoring, please read [Status](#status--what-is-real-and-what-is-not). It
+lists what is working, what is not built, and where the app is simplified.
+
+---
+
+## What OpenAjo is
+
+A rotating savings circle is one of the oldest savings products there is. Ten
+people each put in a fixed amount every month, and each month one of them takes
+the whole pot. Everyone ends up with the money they paid in, but each person
+gets it early enough to matter once: for school fees, restocking a shop or a
+hospital bill. Hundreds of millions of people save this way, and most of them
+have no bank product that does the same job. In Nigeria it is called *ajo*,
+*esusu* or *adashe*. Elsewhere it is a *tanda*, *chama*, *susu* or *hui*.
+
+It has one structural flaw: **somebody has to hold the money.** That person can
+disappear with the pot, and members who have already paid have no recourse: no
+ledger, no contract, nothing worth taking to court. The members paid last carry
+the most risk, and that is usually where the poorest members are placed.
+
+OpenAjo removes the collector. The pot lives in a Soroban contract that:
+
+- **holds the escrow:** contributions and deposits sit in the contract, not in
+  anyone's account;
+- **enforces the payout order:** members are paid in join order, by code;
+- **prices default:** each member posts a security deposit, and a missed
+  contribution is taken from it so the group is still paid in full;
+- **records reputation:** every completed circle and every default is written
+  to a public on-chain registry that any future circle can read.
+
+**No one, including us, can move a member's money or change the payout order.**
+Settlement is permissionless, so circles keep running even if this app and its
+servers disappear.
+
+### Who it is for
+
+- **Existing savings groups** (co-workers, market traders, WhatsApp groups) who
+  run circles on trust and have lost money that way, or fear they will.
+- **People with no bank credit record.** Finishing circles builds a portable,
+  verifiable repayment history.
+- **People abroad** who want to pay into a circle back home without a relative
+  acting as the collector.
+
+### Why Stellar
+
+The money side already works. USDC settles on Stellar for a fraction of a cent,
+and Stellar's anchor network reaches cash-out points in the places where circles
+are run. If settling a cycle cost more than the circle saves, the product would
+be pointless; on Stellar a whole cycle settles for a negligible fee. Soroban
+supplies the escrow, authorization and cross-contract calls the protocol needs.
+
+---
+
+## How a circle works
+
+| Stage | What happens | On-chain call |
+|---|---|---|
+| **Create** | The creator sets the token, the contribution per cycle, the security deposit, the number of members and the cycle length. Their deposit is escrowed and they become member #1. Status: `Open`. | `create_circle` |
+| **Join** | Each member escrows the same deposit. Before the circle fills, a member can leave and the creator can cancel; either way deposits are refunded in full. | `join` / `leave` / `cancel` |
+| **Activate** | When the last seat is filled the circle becomes `Active` in that same transaction. The payout order is fixed as join order. | (part of `join`) |
+| **Contribute** | Every cycle, each member pays one contribution into the contract. | `contribute` |
+| **Settle** | When **every member has paid, or the cycle deadline has passed**, anyone can settle. A missed contribution is taken from that member's deposit. The pot goes to the next member in order who has not been paid. | `settle_cycle` |
+| **Default** | A member whose deposit cannot cover a missed contribution is marked defaulted. They are skipped from then on and the default is recorded against their address. | (part of `settle_cycle`) |
+| **Complete** | When every active member has been paid once, the remaining deposits are refunded and a completion is recorded for each member. Status: `Completed`. | (part of the last `settle_cycle`) |
+
+**Worked example.** Three members, a contribution of 5 XLM, a deposit of 5 XLM.
+Each cycle the pot is 15 XLM. Cycle 1 pays member #1, cycle 2 pays member #2 and
+cycle 3 pays member #3. Each member pays 15 XLM in, receives 15 XLM, gets the
+5 XLM deposit back and gains one completion in the reputation contract. This is
+exactly what `npm run demo` does.
+
+The full rules are in the
+[protocol docs](https://ogroute.gitbook.io/ogroute-docs/protocol/lifecycle).
 
 ---
 
 ## Status — what is real, and what is not
 
-Being straight about this, because the rules ask and because a judge will check.
-
 | Part | Status |
 |---|---|
-| `circle` + `reputation` contracts | **Live on Stellar testnet.** Full lifecycle verified on-chain — see below. |
+| `circle` + `reputation` contracts | **Live on Stellar testnet.** The full lifecycle has been run on-chain; see [On-chain evidence](#on-chain-evidence). |
 | Escrow, payout order, deposit slashing, reputation | **Working on-chain.** |
-| TypeScript SDK (`packages/sdk`) | **Working.** 28 unit tests. Drives every on-chain call in this repo. |
-| Indexer (`indexer/`) | **Working.** Polls RPC into Postgres, serves REST. 13 unit tests. |
-| Web app (`apps/web`) | **Working** for create / join / contribute / settle / browse via Freighter. Deployed at <https://openajo-app.vercel.app> without an indexer, so circle lists and counts are read from the contract; value-locked and paid-out totals, and event history, are hidden there because they need the indexer. |
+| TypeScript SDK (`packages/sdk`) | **Working.** 28 unit tests. Every on-chain call in this repo goes through it. |
+| Indexer (`indexer/`) | **Working.** Polls RPC into Postgres and serves a REST API. 13 unit tests. |
+| Web app (`apps/web`) | **Working** for creating, joining, contributing, settling and browsing, with Freighter. Live at <https://openajo-app.vercel.app>. |
+| Live app's data source | **No indexer is deployed.** The live app reads circles straight from the contract (the list shows the newest 24). Event timelines and the value-locked and paid-out totals need the indexer, so they are not shown there. Nobody runs an automatic settler for it; members press **Settle cycle**. |
 | Mainnet deployment | **Not done.** Testnet only. |
-| USDC as the circle token | **Not wired in the demo.** The contract takes any SAC; the demo uses the native XLM SAC because Friendbot funds it. |
-| Fiat on/off-ramp via anchors | **Not built.** Described above as the reason Stellar fits; no anchor integration exists yet. |
+| USDC as the circle token | **Not wired in.** The contract accepts any Stellar Asset Contract; the app and demo use native XLM because Friendbot funds it. |
+| Fiat on/off-ramp via anchors | **Not built.** It is the reason Stellar fits, but no anchor integration exists yet. |
 | Mobile app | **Not built.** Web only. |
-| Audit | **Not done.** |
+| Audit | **Not done.** Do not use with real funds. |
 
-The contract repo [openajo-contract](https://github.com/OGRoute/openajo-contract)
-has since grown features beyond what is deployed here — templates, referral
-payouts, dispute flows, group circles. **This app targets the deployed
-contract interface**, not that newer source; the two have diverged and
-re-deploying is not part of this submission.
+The [contract repo](https://github.com/OGRoute/openajo-contract) has since
+gained features that are not deployed: templates, referral payouts, dispute
+flows and group circles. **This app targets the deployed contract interface**,
+not that newer source. The two have diverged, and redeploying is not part of
+this submission.
 
 ---
 
-## Verify it on-chain
+## On-chain evidence
 
 Deployed on **Stellar testnet**:
 
@@ -119,14 +211,15 @@ were generated fresh and funded by Friendbot, so the whole run is reproducible
 from nothing. The machine-readable receipt is
 [`demo-receipt.json`](demo-receipt.json).
 
-**You do not have to take any of that on faith — regenerate it yourself with
-one command**, below.
+**You can regenerate all of this with one command.** See below.
 
 ---
 
-## How to run
+## Quick start
 
-Requires **Node 22+** and an internet connection. Nothing else.
+Requires **Node 22+** and an internet connection.
+
+### The demo: one command, a full circle on testnet
 
 ```bash
 git clone https://github.com/OGRoute/openajo-app.git
@@ -135,16 +228,18 @@ npm install
 npm run demo
 ```
 
-`npm run demo` runs a whole savings circle against live Stellar testnet: it
-generates three accounts, funds them from Friendbot, creates a circle, has
-every member join and contribute, settles each cycle, and prints the
-transaction hash and explorer link for all 15 on-chain calls. It takes about
-two minutes, needs no keys, no database and no browser extension, and asserts
-the circle ends `Completed` — so a failed run is a real failure, not a blank
-screen.
+`npm run demo` runs a whole savings circle against live Stellar testnet:
 
-Every write goes through the same `@openajo/sdk` entry points the web app uses.
-There is no privileged back door into the contracts for the demo.
+1. It generates three new accounts and funds them from Friendbot.
+2. Account A creates a circle; B and C join, and the circle activates.
+3. For each of the three cycles, all three accounts contribute and the cycle is
+   settled, paying A, then B, then C.
+4. It prints the transaction hash and explorer link for all 15 calls, writes
+   them to `demo-receipt.json`, and fails unless the circle ends `Completed`.
+
+It takes about two minutes and needs no keys, no database and no browser
+extension. Every write goes through the same `@openajo/sdk` functions the web
+app uses. There is no privileged back door into the contracts.
 
 <details>
 <summary>Tune the demo (optional)</summary>
@@ -161,22 +256,24 @@ DEMO_SIZE=4 DEMO_CONTRIBUTION=10 DEMO_DEPOSIT=10 npm run demo
 
 </details>
 
-### The web app
+No environment variables are required for the demo or the web app. Both default
+to the testnet deployment. `.env.example` lists every variable, with no secrets,
+in case you want to point at your own deployment.
+
+### The web app locally
 
 ```bash
 npm run dev --workspace apps/web        # http://localhost:3000
 ```
 
 No env file is needed: the app defaults to the testnet contracts above. To point
-it elsewhere, `cp .env.example apps/web/.env.local` and edit the
-`NEXT_PUBLIC_*` values. Needs [Freighter](https://freighter.app) set to
-**Testnet** and funded from [Friendbot](https://friendbot.stellar.org).
-
-Without an indexer the app reads circles straight from the contract (the newest
-24 on the list page, and every circle and member page). Only event history and
-the value-locked / paid-out totals need the indexer.
+it elsewhere, copy `.env.example` to `apps/web/.env.local` and edit the
+`NEXT_PUBLIC_*` values.
 
 ### The indexer (optional)
+
+The indexer adds event timelines, the value-locked and paid-out totals, and an
+optional automatic settler.
 
 ```bash
 docker compose up -d                    # Postgres on :5432
@@ -186,63 +283,162 @@ npx prisma migrate deploy
 npm run dev                             # http://localhost:8080/health
 ```
 
-### Tests
+Then set `NEXT_PUBLIC_INDEXER_URL=http://localhost:8080` in
+`apps/web/.env.local`. `START_LEDGER` is optional: the indexer starts from the
+oldest ledger RPC still serves (about 7 days back). To have it settle due cycles
+automatically, set `CRANK_SECRET` to a funded testnet secret key. It pays fees
+only and can do nothing else.
+
+### Tests and checks
 
 ```bash
 npm test          # 41 unit tests across the SDK and indexer
 npm run typecheck # all workspaces
+npm run build     # all workspaces, including the web production build
 ```
 
 ---
 
-## How it works
+## Using the web app, step by step
+
+You can use the live app at <https://openajo-app.vercel.app> or a local one.
+Browsing needs nothing. Making changes needs the Freighter wallet on testnet.
+Testnet funds are free and have no value.
+
+### 1. Set up Freighter (one time, about 3 minutes)
+
+1. Install [Freighter](https://www.freighter.app/) for Chrome, Firefox, Brave or
+   Edge, and create a wallet.
+2. In Freighter, open **Settings → Network** and select **Test Net**.
+3. Copy your address (it starts with `G`) and fund it by opening
+   `https://friendbot.stellar.org/?addr=YOUR_ADDRESS`. You receive 10,000 test
+   XLM.
+4. To try a full circle on your own, create a **second account** from
+   Freighter's account menu and fund it the same way. A circle needs
+   at least two members.
+
+### 2. Connect
+
+Open the app and click **Connect wallet** in the top bar, then approve in
+Freighter. Your short address appears in the top bar; click it to see your
+reputation.
+
+### 3. Start a circle
+
+Click **Start a circle** and fill in:
+
+| Field | Meaning | Suggested value to try |
+|---|---|---|
+| Contribution per cycle | What each member pays every cycle, in XLM | `10` |
+| Security deposit | Escrowed when joining. A missed payment is taken from it; it is refunded at completion | `10` |
+| Members | How many seats; also the number of cycles | `2` |
+| Cycle length | Daily, weekly or monthly. The deadline for paying each cycle | `Daily` |
+
+Click **Create circle** and approve in Freighter. Your deposit moves into the
+contract and you land on the circle's page with status **Open**, as member #1.
+
+### 4. Join with the second account
+
+1. Copy the circle page URL (for example `/circles/3`).
+2. In Freighter, switch to your second account, then **reload the page**.
+3. Click **Join (deposit 10)** and approve. The circle is now full and becomes
+   **Active**; the page shows cycle 1 and its deadline.
+
+While a circle is still Open, a member can click **Leave & refund deposit**, and
+the creator can click **Cancel circle (refunds everyone)**.
+
+### 5. Contribute
+
+Each account clicks **Contribute 10** once for the current cycle and approves.
+Switch accounts in Freighter and reload between the two.
+
+### 6. Settle the cycle
+
+Once both have paid, click **Settle cycle (anyone can)**. The pot (20 XLM) goes
+to member #1 and the circle moves to cycle 2. You do not need to wait for the
+deadline when everyone has paid. If someone has not paid and the deadline has
+not passed, the app says *"The cycle isn't due to settle yet."* and nothing is
+signed.
+
+Repeat steps 5 and 6 for cycle 2. The pot goes to member #2, the circle becomes
+**Completed** and both deposits are refunded in the same transaction.
+
+### 7. Check the result
+
+- The circle page shows status **Completed**.
+- Click either member: **circles completed** has gone up by one, read live from
+  the reputation contract.
+- Every transaction appears on [stellar.expert](https://stellar.expert/explorer/testnet)
+  under your account address.
+
+### If something goes wrong
+
+| Message or symptom | Cause and fix |
+|---|---|
+| **Install Freighter** shown instead of Connect | The extension is not installed or is disabled in this browser. |
+| Freighter shows an error, or the transaction fails after you approve | Freighter is probably not on **Test Net**. Switch it and try again. |
+| *"You've already contributed this cycle."* | That account has already paid this cycle. Switch to the other account. |
+| *"The cycle isn't due to settle yet."* | Not everyone has paid and the deadline has not passed. |
+| *"This circle is already full."* / *"You're already a member of this circle."* | Use another circle or another account. |
+| The page still shows the old account after switching | Reload the page. |
+| Timeline says *"No indexed history"* | Expected on the live app, which has no indexer. Use the explorer links instead. |
+
+The [user guides](https://ogroute.gitbook.io/ogroute-docs/user-guides/wallet)
+cover each step in more depth, including what happens when someone misses a
+payment.
+
+---
+
+## Architecture
 
 ```
-user ─▶ web ─▶ indexer REST (lists, history, stats)
+user ─▶ web ─▶ indexer REST (lists, history, stats)      ← optional
          └───▶ Soroban RPC directly (writes signed by Freighter; live reads)
 indexer ─▶ RPC getEvents ─▶ Postgres     indexer(crank) ─▶ settle_cycle
 ```
 
-| Workspace | Purpose |
+| Path | Purpose |
 |---|---|
-| `packages/sdk` | Typed TS client for the contracts — reads via RPC simulation, writes via user-signed transactions, event decoding. |
-| `indexer/` | Node service: polls Soroban RPC events into Postgres, serves a REST API, optionally cranks `settle_cycle` for due circles. |
-| `apps/web` | Next.js app: create/join/run circles with Freighter, browse circles and on-chain reputation. |
+| `packages/sdk` | Typed TypeScript client for both contracts. Reads by RPC simulation, writes by user-signed transactions, and decodes contract errors and events. |
+| `indexer/` | Node service. Polls Soroban RPC events into Postgres, serves a REST API, and can settle due circles (`CRANK_SECRET`). |
+| `apps/web` | Next.js 16 app. Create, join and run circles with Freighter; browse circles and on-chain reputation. Falls back to reading the contract when no indexer is reachable. |
 | `scripts/demo.ts` | The end-to-end testnet run described above. |
 
-Two design choices worth calling out, because they are what make the trust
-story actually hold:
+**Tech stack:** Soroban (Rust) contracts on Stellar testnet ·
+TypeScript and `@stellar/stellar-sdk` · Next.js 16 and the Freighter API ·
+Fastify, Prisma and Postgres · Vitest · GitHub Actions (CI, a daily testnet E2E
+run, secret scanning, dependency audit) · Vercel.
 
-**No server ever holds a user key.** Writes are built client-side and signed by
-the member's own wallet. The only server-held key is the optional crank
-account, which pays transaction fees and nothing else.
+Three design choices make the trust model hold:
 
-**Settlement is permissionless.** `settle_cycle` can be called by anybody, so a
-circle cannot be held hostage by an operator who stops running infrastructure —
-if we disappear, any member can settle their own circle from the CLI. The
-indexer's crank is a convenience, not a dependency; in the run above the
-settling account was an ordinary member, not a privileged keeper.
+**No server ever holds a user key.** Writes are built in the browser and signed
+by the member's own wallet. The only server-held key is the optional settler
+account, which pays transaction fees and can do nothing else.
 
-A cycle is due when **every member has paid, or the deadline has passed** —
-so a group that all pays early gets paid out early instead of waiting out the
-period.
+**Settlement is permissionless.** `settle_cycle` can be called by anybody, so
+an operator who stops running infrastructure cannot hold a circle hostage. In
+the recorded run, the settling account was an ordinary member.
 
-📖 **Developer docs — [`docs/`](docs/)**: architecture, SDK reference, indexer
-REST API, local setup, security model.
-**Protocol docs — [ogroute.gitbook.io](https://ogroute.gitbook.io/ogroute-docs)**.
+**All amounts are integers.** Amounts are `bigint` raw token units from the
+contract through the SDK, the database and the API. There is no floating-point
+arithmetic anywhere.
+
+More detail: [`docs/`](docs/) (published at <https://ogroute.gitbook.io/openajo>)
+covers the architecture, SDK reference, indexer REST API and security model.
+[AGENTS.md](AGENTS.md) is a short orientation for coding agents.
 
 ---
 
 ## Contributing
 
-Every open issue lists acceptance criteria, the files to touch, and the command
-to verify the change — and none of them need Rust. Start with a
+Every open issue lists acceptance criteria, the files to touch and the command
+to verify the change, and none of them need Rust. Start with a
 [`good first issue`](https://github.com/OGRoute/openajo-app/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22),
 comment to claim it, then follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Security policy](SECURITY.md) — report vulnerabilities privately, never in an issue
+- [Security policy](SECURITY.md): report vulnerabilities privately, never in an issue
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

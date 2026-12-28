@@ -116,8 +116,12 @@ export default function CircleDetail() {
             {busy === "Contribute" ? "Confirm in Freighter…" : `Contribute ${formatUnits(circle.contribution)}`}
           </button>
         )}
-        {circle.status === "Active" && overdue && (
-          <button disabled={busy !== null}
+        {/* Due when every member has paid OR the deadline passed. Members'
+            paid flags aren't readable, so always offer it: a cycle that isn't
+            due fails simulation with "not due yet" before Freighter prompts. */}
+        {circle.status === "Active" && (
+          <button className={overdue ? "primary" : undefined} disabled={busy !== null}
+            title="Settles once every member has paid, or after the deadline. Anyone can call it."
             onClick={() => act("Settle", (addr) => settleCycle(config, id, addr, sign))}>
             {busy === "Settle" ? "Confirm in Freighter…" : "Settle cycle (anyone can)"}
           </button>
