@@ -1,10 +1,23 @@
 # Local setup
 
-You need **Node 20+**. You do not need Rust, the Stellar CLI, or any Soroban
+You need **Node 22+**. You do not need Rust, the Stellar CLI, or any Soroban
 knowledge to work on this repo — the contracts are already deployed to testnet
 and the checked-in configuration points at them.
 
 Postgres is only required if you are working on the indexer.
+
+## Fastest check: the demo
+
+```bash
+git clone https://github.com/OGRoute/openajo-app
+cd openajo-app
+npm install
+npm run demo
+```
+
+Runs a whole circle on testnet — three Friendbot-funded accounts create, join,
+contribute and settle every cycle — and prints all 15 transaction hashes with
+explorer links. About two minutes; no keys, database or wallet.
 
 ## The web app and SDK
 
@@ -12,19 +25,19 @@ Postgres is only required if you are working on the indexer.
 git clone https://github.com/OGRoute/openajo-app
 cd openajo-app
 npm install
-cp .env.example apps/web/.env.local
 npm run dev --workspace apps/web
 ```
 
 That gives you a working app at `http://localhost:3000` against the deployed
 testnet contracts — you can create, join, contribute to, and settle real circles
-immediately. The testnet contract IDs ship in `.env.example`, so there is nothing
-to fill in.
+immediately. The app defaults to the deployed testnet contracts, so no env file
+is needed; copy `.env.example` to `apps/web/.env.local` only to override them.
 
-The app **degrades gracefully without the indexer**. Live chain reads still work,
-so individual circle pages are fully functional; the lists and aggregate stats
-that depend on the indexer show as unavailable. For most web work you never need
-to run the indexer at all.
+The app **works without the indexer**. When the indexer is unreachable, the
+circle list and home-page counts are read straight from the contract, and circle
+and member pages always read the chain. Only event history and the value-locked
+and paid-out totals need the indexer. The live deployment runs this way. For most
+web work you never need to run the indexer at all.
 
 You will also need [Freighter](https://freighter.app) installed, set to
 **Testnet**, with a funded account. Fund one from
@@ -32,29 +45,20 @@ You will also need [Freighter](https://freighter.app) installed, set to
 
 ## The indexer
 
-Requires Postgres.
+Requires Postgres; `docker-compose.yml` provides one whose credentials match
+`.env.example`.
 
 ```bash
+docker compose up -d         # Postgres on :5432
+cp .env.example indexer/.env
 cd indexer
-cp ../.env.example .env      # then edit DATABASE_URL and START_LEDGER
 npx prisma migrate deploy
 npm run dev                  # http://localhost:8080/health
 ```
 
-Two values in the copied `.env` need real settings:
-
-`DATABASE_URL` — your Postgres connection string.
-
-`START_LEDGER` — the ledger to begin polling from. The example ships `0` as a
-placeholder, which is not a usable value. Set it to a **recent** ledger, because
-Soroban RPC retains only about seven days of events; asking for a window older
-than retention makes the first poll fail. Getting the current ledger:
-
-```bash
-curl -s -X POST https://soroban-testnet.stellar.org \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}'
-```
+`START_LEDGER` is optional. Unset, the indexer starts as far back as RPC still
+serves events (about seven days); a value older than that window is clamped
+into it rather than failing the first poll.
 
 Leave `CRANK_SECRET` unset unless you specifically want this instance
 auto-settling due circles. See [Configuration](configuration.md) for every
@@ -69,16 +73,9 @@ Run from the repo root; each fans out across the workspaces.
 
 ```bash
 npm run typecheck    # all workspaces, TypeScript strict
-npm test             # currently the SDK only — see below
+npm test             # 41 unit tests: SDK (28) and indexer (13)
 npm run build        # includes the web production build
 ```
-
-{% hint style="info" %}
-`npm test` today runs only `packages/sdk`. The indexer and web workspaces have no
-test infrastructure yet — that is
-[issue #1](https://github.com/OGRoute/openajo-app/issues/1), and it is the
-highest-priority open contribution in this repo.
-{% endhint %}
 
 ## A build trap worth knowing
 

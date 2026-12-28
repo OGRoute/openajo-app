@@ -24,7 +24,7 @@ book is about the code that talks to it.
 | --- | --- |
 | `packages/sdk` | Typed TypeScript client for both contracts. The only code in the project that knows how to encode arguments and decode results, errors, and events. |
 | `indexer/` | Node service. Polls Soroban RPC for contract events into Postgres, serves a read-only REST API, and optionally cranks `settle_cycle` for due circles. |
-| `apps/web` | Next.js 14 app router interface. Users connect Freighter and sign their own transactions. |
+| `apps/web` | Next.js 16 app router interface, live at <https://openajo-app.vercel.app>. Users connect Freighter and sign their own transactions. |
 
 The contracts themselves live in a separate repository,
 [openajo-contract](https://github.com/OGRoute/openajo-contract). The dependency

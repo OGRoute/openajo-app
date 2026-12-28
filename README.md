@@ -11,6 +11,9 @@ collector.**
 **Live app: <https://openajo-app.vercel.app>** — testnet. Browsing reads the
 contract directly; creating or joining a circle needs the
 [Freighter](https://www.freighter.app/) wallet set to Testnet.
+**Docs: <https://ogroute.gitbook.io/ogroute-docs>** (protocol, contracts, user
+guides) and <https://ogroute.gitbook.io/openajo> (this repo's SDK, indexer and
+API).
 
 A circle is the oldest savings product there is: ten people each put in a fixed
 amount every month, and each month one of them takes the whole pot. Everyone
@@ -161,13 +164,17 @@ DEMO_SIZE=4 DEMO_CONTRIBUTION=10 DEMO_DEPOSIT=10 npm run demo
 ### The web app
 
 ```bash
-cp .env.example apps/web/.env.local     # testnet contract ids are pre-filled
 npm run dev --workspace apps/web        # http://localhost:3000
 ```
 
-Needs [Freighter](https://freighter.app) set to **Testnet** and funded from
-[Friendbot](https://friendbot.stellar.org). The app reads the chain directly,
-so it works without the indexer — only the aggregate lists and stats need it.
+No env file is needed: the app defaults to the testnet contracts above. To point
+it elsewhere, `cp .env.example apps/web/.env.local` and edit the
+`NEXT_PUBLIC_*` values. Needs [Freighter](https://freighter.app) set to
+**Testnet** and funded from [Friendbot](https://friendbot.stellar.org).
+
+Without an indexer the app reads circles straight from the contract (the newest
+24 on the list page, and every circle and member page). Only event history and
+the value-locked / paid-out totals need the indexer.
 
 ### The indexer (optional)
 

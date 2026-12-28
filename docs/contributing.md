@@ -24,7 +24,7 @@ points at the specific files, and names what you need installed.
 
 ```bash
 npm run typecheck
-npm test --workspace packages/sdk
+npm test
 npm run build --workspace apps/web
 ```
 
