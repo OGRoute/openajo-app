@@ -14,6 +14,13 @@ the pot — and can abscond with it.
 This repo is the **application layer**. The contracts live in
 [openajo-contract](https://github.com/OGRoute/openajo-contract).
 
+## Live app
+
+<https://openajo-app.vercel.app> (Vercel, root `apps/web`). No environment
+variables are needed: `apps/web/src/lib/chain.ts` defaults to the testnet
+contract IDs, and `NEXT_PUBLIC_*` vars override them. With no indexer, pages read
+the contract directly.
+
 ## How to run
 
 Node 22+ and an internet connection. Nothing else — no keys, no database, no

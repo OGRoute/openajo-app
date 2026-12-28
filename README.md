@@ -8,6 +8,10 @@
 Soroban contract in the place where the group used to need a trusted
 collector.**
 
+**Live app: <https://openajo-app.vercel.app>** — testnet. Browsing reads the
+contract directly; creating or joining a circle needs the
+[Freighter](https://www.freighter.app/) wallet set to Testnet.
+
 A circle is the oldest savings product there is: ten people each put in a fixed
 amount every month, and each month one of them takes the whole pot. Everyone
 ends up with the same money they paid in, but one person at a time gets it
@@ -58,7 +62,7 @@ Being straight about this, because the rules ask and because a judge will check.
 | Escrow, payout order, deposit slashing, reputation | **Working on-chain.** |
 | TypeScript SDK (`packages/sdk`) | **Working.** 28 unit tests. Drives every on-chain call in this repo. |
 | Indexer (`indexer/`) | **Working.** Polls RPC into Postgres, serves REST. 13 unit tests. |
-| Web app (`apps/web`) | **Working** for create / join / contribute / settle / browse via Freighter. |
+| Web app (`apps/web`) | **Working** for create / join / contribute / settle / browse via Freighter. Deployed at <https://openajo-app.vercel.app> without an indexer, so circle lists and counts are read from the contract; value-locked and paid-out totals, and event history, are hidden there because they need the indexer. |
 | Mainnet deployment | **Not done.** Testnet only. |
 | USDC as the circle token | **Not wired in the demo.** The contract takes any SAC; the demo uses the native XLM SAC because Friendbot funds it. |
 | Fiat on/off-ramp via anchors | **Not built.** Described above as the reason Stellar fits; no anchor integration exists yet. |
