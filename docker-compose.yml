@@ -1,0 +1,28 @@
+# Postgres for the indexer, so a fresh clone needs no local database install.
+#
+#   docker compose up -d
+#   cd indexer && npx prisma migrate deploy && npm run dev
+#
+# The web app and `npm run demo` do not need this: both talk to Soroban RPC
+# directly. Postgres backs only the indexer's lists, history and stats.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: openajo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: openajo
+      POSTGRES_PASSWORD: openajo
+      POSTGRES_DB: openajo
+    ports:
+      - "5432:5432"
+    volumes:
+      - openajo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openajo -d openajo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  openajo-pgdata:

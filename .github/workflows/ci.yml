@@ -37,6 +37,12 @@ jobs:
         working-directory: packages/sdk
         run: npm test
 
+      - name: Indexer tests
+        working-directory: indexer
+        run: npm test
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+
       - name: Typecheck (all workspaces)
         run: npm run typecheck
 
