@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatUnits } from "@openajo/sdk";
 import { apiGet, type Stats } from "../lib/api";
+import { statsOnChain } from "../lib/onchain";
 
 export default function Landing() {
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [stats, setStats] = useState<(Partial<Stats> & Pick<Stats, "circles" | "active" | "completed">) | null>(null);
 
   useEffect(() => {
-    apiGet<Stats>("/stats").then(setStats).catch(() => setStats(null));
+    apiGet<Stats>("/stats")
+      .then(setStats)
+      // No indexer: count circles straight from the contract.
+      .catch(() => statsOnChain().then(setStats).catch(() => setStats(null)));
   }, []);
 
   return (
@@ -34,10 +38,12 @@ export default function Landing() {
           <div className="card"><strong>{stats.circles}</strong><div className="muted">circles created</div></div>
           <div className="card"><strong>{stats.active}</strong><div className="muted">active now</div></div>
           <div className="card"><strong>{stats.completed}</strong><div className="muted">completed</div></div>
-          <div className="card"><strong>{formatUnits(BigInt(stats.paidOut))}</strong><div className="muted">paid out (tokens)</div></div>
+          {stats.paidOut !== undefined && (
+            <div className="card"><strong>{formatUnits(BigInt(stats.paidOut))}</strong><div className="muted">paid out (tokens)</div></div>
+          )}
         </div>
       ) : (
-        <p className="muted">Indexer offline — stats unavailable. On-chain circles still work.</p>
+        <p className="muted">Stats unavailable — could not reach Soroban RPC.</p>
       )}
 
       <h2>How it works</h2>
