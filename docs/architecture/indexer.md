@@ -61,7 +61,9 @@ window — neither will duplicate history.
 ## The cursor
 
 A single `Cursor` row holds the last processed ledger. On start the poller
-resumes from it; if there is no row, it begins at `START_LEDGER`.
+resumes from it; if there is no row, it begins at `START_LEDGER`, clamped into
+RPC's retention window, or at the start of that window when `START_LEDGER` is
+unset.
 
 Because RPC retains only about seven days of events, this has a consequence worth
 being explicit about: an indexer whose cursor falls further behind than retention

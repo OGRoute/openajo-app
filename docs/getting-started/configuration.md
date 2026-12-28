@@ -1,7 +1,9 @@
 # Configuration
 
 All configuration is environment variables. `.env.example` at the repo root holds
-every one of them, with working testnet values already filled in.
+every one of them, with working testnet values already filled in. The web app
+also falls back to those testnet values when a `NEXT_PUBLIC_*` variable is unset
+(see `apps/web/src/lib/chain.ts`), so it builds and runs with no env file.
 
 ## Web app (`apps/web/.env.local`)
 
@@ -13,7 +15,7 @@ every one of them, with working testnet values already filled in.
 | `NEXT_PUBLIC_REPUTATION_CONTRACT_ID` | `CD465NGK…` | Deployed `reputation` contract |
 | `NEXT_PUBLIC_TOKEN_ID` | `CDLZFC3S…` | SAC address for the circle asset |
 | `NEXT_PUBLIC_READ_SOURCE` | `GCJDSDNB…` | Any funded account id. Source for read simulations — **no secret** |
-| `NEXT_PUBLIC_INDEXER_URL` | `http://localhost:8080` | Indexer base URL |
+| `NEXT_PUBLIC_INDEXER_URL` | `http://localhost:8080` | Indexer base URL. Optional: when unset or unreachable, lists and counts are read from the contract |
 
 {% hint style="warning" %}
 `NEXT_PUBLIC_*` values are **inlined at build time**, not read at runtime.
@@ -51,15 +53,16 @@ to exist and be funded. Publishing it is harmless, which is why it is a
 | `REPUTATION_CONTRACT_ID` | Same deployed contract |
 | `READ_SOURCE` | Funded account id for read simulations |
 | `DATABASE_URL` | Postgres connection string |
-| `START_LEDGER` | Ledger to begin polling from — must be within RPC retention |
+| `START_LEDGER` | **Optional.** Ledger to begin polling from; clamped into RPC retention |
 | `CRANK_SECRET` | **Optional.** An `S…` secret key. When set, the indexer settles due circles |
 | `PORT` | Defaults to `8080` |
 
 ### `START_LEDGER`
 
-Soroban RPC keeps roughly seven days of events. If `START_LEDGER` is older than
-that window, the first poll errors. If it is too recent, you simply see less
-history — live circle state is re-read from the contract regardless, so it is
+Soroban RPC keeps roughly seven days of events. Unset, the indexer starts at the
+oldest ledger RPC still serves; a value older than that window is clamped into
+it (see `resolveStartLedger` in `indexer/src/poller.ts`). If it is too recent,
+you simply see less history — live circle state is re-read from the contract regardless, so it is
 always correct either way.
 
 The consequence is that an indexer started today cannot show a timeline older
