@@ -67,7 +67,7 @@ payout without waiting for a deadline.
 **5. Check the code (about 2 minutes).**
 
 ```bash
-npm test          # 41 unit tests (SDK 28, indexer 13)
+npm test          # 53 unit tests (SDK 40, indexer 13)
 npm run typecheck # every workspace
 npm run build     # includes the production web build
 ```
@@ -154,7 +154,7 @@ The full rules are in the
 |---|---|
 | `circle` + `reputation` contracts | **Live on Stellar testnet.** The full lifecycle has been run on-chain; see [On-chain evidence](#on-chain-evidence). |
 | Escrow, payout order, deposit slashing, reputation | **Working on-chain.** |
-| TypeScript SDK (`packages/sdk`) | **Working.** 28 unit tests. Every on-chain call in this repo goes through it. |
+| TypeScript SDK (`packages/sdk`) | **Working.** 40 unit tests. Every on-chain call in this repo goes through it, and reads retry transient RPC failures. |
 | Indexer (`indexer/`) | **Working.** Polls RPC into Postgres and serves a REST API. 13 unit tests. |
 | Web app (`apps/web`) | **Working** for creating, joining, contributing, settling and browsing, with Freighter. Live at <https://openajo-app.vercel.app>. |
 | Live app's data source | **No indexer is deployed.** The live app reads circles straight from the contract (the list shows the newest 24). Event timelines and the value-locked and paid-out totals need the indexer, so they are not shown there. Nobody runs an automatic settler for it; members press **Settle cycle**. |
@@ -292,7 +292,7 @@ only and can do nothing else.
 ### Tests and checks
 
 ```bash
-npm test          # 41 unit tests across the SDK and indexer
+npm test          # 53 unit tests across the SDK and indexer
 npm run typecheck # all workspaces
 npm run build     # all workspaces, including the web production build
 ```
