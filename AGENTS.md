@@ -44,7 +44,7 @@ committed one from the verified run — that is expected).
 | Command | What it does | Needs |
 |---|---|---|
 | `npm run demo` | Full circle on testnet, prints tx hashes | internet |
-| `npm test` | 41 unit tests (SDK + indexer) | — |
+| `npm test` | 53 unit tests (SDK + indexer) | — |
 | `npm run typecheck` | Typecheck every workspace | — |
 | `npm run dev --workspace apps/web` | Web app on :3000 | Freighter on Testnet |
 | `docker compose up -d` | Postgres for the indexer | Docker |

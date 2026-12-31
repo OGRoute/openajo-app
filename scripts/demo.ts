@@ -19,6 +19,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import {
   contribute,
   createCircle,
+  describeError,
   getCircle,
   getMember,
   getMembers,
@@ -250,7 +251,7 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(`\n✗ demo failed: ${e instanceof Error ? e.message : String(e)}`);
+  console.error(`\n✗ demo failed: ${describeError(e)}`);
   if (steps.length) {
     console.error("\nTransactions that did land before the failure:");
     for (const s of steps) console.error(`  ${s.action} — ${expert(s.hash)}`);

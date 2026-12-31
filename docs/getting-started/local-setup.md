@@ -73,7 +73,7 @@ Run from the repo root; each fans out across the workspaces.
 
 ```bash
 npm run typecheck    # all workspaces, TypeScript strict
-npm test             # 41 unit tests: SDK (28) and indexer (13)
+npm test             # 53 unit tests: SDK (40) and indexer (13)
 npm run build        # includes the web production build
 ```
 
