@@ -14,6 +14,7 @@ import {
   scU32,
 } from "./scval.js";
 import { ContractCallError, decodeContractError } from "./errors.js";
+import { describeError, withRetry } from "./retry.js";
 import { assertAddress, assertCircleId, validateConfig } from "./validate.js";
 import {
   CIRCLE_ERROR_MESSAGES,
@@ -33,18 +34,29 @@ async function simulate(
 ): Promise<xdr.ScVal> {
   validateConfig(config);
   const server = new rpc.Server(config.rpcUrl);
-  const source = await server.getAccount(config.readSource);
-  const tx = new TransactionBuilder(source, {
-    fee: BASE_FEE,
-    networkPassphrase: config.networkPassphrase,
-  })
-    .addOperation(new Contract(contractId).call(method, ...args))
-    .setTimeout(30)
-    .build();
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw decodeContractError(sim.error, messages);
-  if (!sim.result) throw new ContractCallError(null, "simulation returned no result");
-  return sim.result.retval;
+  // A simulation is a read, so a network failure can safely be retried: public
+  // RPC endpoints drop the odd request, and one blip should not fail a page or
+  // a demo run. Contract errors are real answers and are not retried.
+  try {
+    return await withRetry(async () => {
+      const source = await server.getAccount(config.readSource);
+      const tx = new TransactionBuilder(source, {
+        fee: BASE_FEE,
+        networkPassphrase: config.networkPassphrase,
+      })
+        .addOperation(new Contract(contractId).call(method, ...args))
+        .setTimeout(30)
+        .build();
+      const sim = await server.simulateTransaction(tx);
+      if (rpc.Api.isSimulationError(sim)) throw decodeContractError(sim.error, messages);
+      if (!sim.result) throw new ContractCallError(null, "simulation returned no result");
+      return sim.result.retval;
+    });
+  } catch (e) {
+    if (e instanceof Error) throw e;
+    // The Stellar SDK can reject with a plain object; give callers an Error.
+    throw new Error(`${method} read failed: ${describeError(e)}`, { cause: e });
+  }
 }
 
 export async function getCircle(config: OpenAjoConfig, id: number): Promise<Circle> {
